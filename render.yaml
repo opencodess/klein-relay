@@ -1,0 +1,13 @@
+# Порог «сна»: Render держит сервис живым, пока есть запросы.
+# Лучше бесплатный web-сервис, чем background worker.
+services:
+  - type: web
+    name: klein-relay
+    runtime: node
+    plan: free
+    buildCommand: ""            # зависимостей нет
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: UPSTREAM
+        value: https://klein-license.tytvvv6.workers.dev
