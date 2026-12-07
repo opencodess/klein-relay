@@ -1,15 +1,63 @@
 const http = require("http");
 const https = require("https");
 
-const UPSTREAM = process.env.UPSTREAM || "https://klein-license.tytvvv6.workers.dev";
+const UPSTREAM = (process.env.UPSTREAM || "https://klein-license.tytvvv6.workers.dev").replace(/\/+$/, "");
 const PORT = process.env.PORT || 8080;
+const MAX_BODY = 128 * 1024;
+const UPSTREAM_TIMEOUT_MS = 20000;
 
-function proxy(req, res) {
-  const target = new URL(UPSTREAM + req.url);
+// Админские пути не должны быть доступны со сторонних страниц —
+// CORS выдаём только для эндпоинтов, которыми пользуется клиент.
+function publicCors(path) {
+  return !/^\/admin(\/|$)/.test(path);
+}
+
+function send(res, status, payload, extraHeaders) {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "content-length": Buffer.byteLength(body),
+    ...(extraHeaders || {}),
+  });
+  res.end(body);
+}
+
+function proxy(req, res, path) {
   const chunks = [];
-  req.on("data", (c) => chunks.push(c));
+  let size = 0;
+  let aborted = false;
+
+  req.on("data", (c) => {
+    if (aborted) return;
+    size += c.length;
+    if (size > MAX_BODY) {
+      aborted = true;
+      send(res, 413, { ok: false, error: "payload_too_large" });
+      req.destroy();
+      return;
+    }
+    chunks.push(c);
+  });
+
+  req.on("aborted", () => {
+    aborted = true;
+  });
+
+  req.on("error", () => {
+    if (!res.headersSent) send(res, 400, { ok: false, error: "bad_request" });
+  });
+
   req.on("end", () => {
+    if (aborted) return;
     const body = Buffer.concat(chunks);
+
+    let target;
+    try {
+      target = new URL(UPSTREAM + req.url);
+    } catch (e) {
+      return send(res, 502, { ok: false, error: "relay_upstream_url" });
+    }
+
     const opts = {
       method: req.method,
       hostname: target.hostname,
@@ -17,41 +65,70 @@ function proxy(req, res) {
       path: target.pathname + target.search,
       headers: {
         "content-type": req.headers["content-type"] || "application/json",
-        "user-agent": "KLEIN-Relay/1.0",
+        "user-agent": "KLEIN-Relay/1.1",
       },
     };
     if (req.headers["x-admin-token"]) opts.headers["x-admin-token"] = req.headers["x-admin-token"];
     if (body.length) opts.headers["content-length"] = body.length;
 
+    let finished = false;
     const up = https.request(opts, (ur) => {
-      res.writeHead(ur.statusCode || 502, {
+      finished = true;
+      const headers = {
         "content-type": ur.headers["content-type"] || "application/json",
-        "access-control-allow-origin": "*",
-      });
+      };
+      if (publicCors(path)) headers["access-control-allow-origin"] = "*";
+      res.writeHead(ur.statusCode || 502, headers);
       ur.pipe(res);
+      ur.on("error", () => {
+        if (!res.writableEnded) res.end();
+      });
     });
+
+    up.setTimeout(UPSTREAM_TIMEOUT_MS, () => {
+      up.destroy(new Error("upstream timeout"));
+    });
+
     up.on("error", (e) => {
-      res.writeHead(502, { "content-type": "application/json" });
-      res.end(JSON.stringify({ ok: false, error: "relay_upstream", detail: String(e.message || e) }));
+      if (res.headersSent || finished) {
+        if (!res.writableEnded) res.end();
+        return;
+      }
+      send(res, 502, { ok: false, error: "relay_upstream", detail: String(e.message || e) });
     });
+
     up.end(body);
   });
 }
 
 const server = http.createServer((req, res) => {
+  const path = (req.url || "/").split("?")[0];
+
   if (req.method === "OPTIONS") {
-    res.writeHead(204, {
-      "access-control-allow-origin": "*",
-      "access-control-allow-methods": "GET,POST,OPTIONS",
-      "access-control-allow-headers": "content-type,x-admin-token",
+    const cors = publicCors(path);
+    res.writeHead(cors ? 204 : 403, {
+      ...(cors
+        ? {
+            "access-control-allow-origin": "*",
+            "access-control-allow-methods": "GET,POST,OPTIONS",
+            "access-control-allow-headers": "content-type,x-admin-token",
+          }
+        : {}),
     });
     return res.end();
   }
-  if (req.url === "/" || req.url === "/health") {
-    res.writeHead(200, { "content-type": "application/json" });
-    return res.end(JSON.stringify({ ok: true, relay: true, upstream: UPSTREAM }));
+
+  if (path === "/" || path === "/health") {
+    return send(res, 200, { ok: true, relay: true });
   }
-  proxy(req, res);
+
+  proxy(req, res, path);
+});
+
+server.on("clientError", (err, socket) => {
+  try {
+    socket.end("HTTP/1.1 400 Bad Request\r\n\r\n");
+  } catch {}
 });
 
 server.listen(PORT, () => console.log("KLEIN relay on " + PORT + " -> " + UPSTREAM));
