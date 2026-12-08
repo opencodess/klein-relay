@@ -1,7 +1,7 @@
 const http = require("http");
 const https = require("https");
 
-const UPSTREAM = String(process.env.UPSTREAM || "").trim().replace(/\/+$/, "");
+const UPSTREAM = String(process.env.UPSTREAM || "https://klein-license.tytvvv6.workers.dev").trim().replace(/\/+$/, "");
 const PORT = process.env.PORT || 8080;
 const MAX_BODY = 128 * 1024;
 const UPSTREAM_TIMEOUT_MS = 20000;
