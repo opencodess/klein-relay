@@ -1,13 +1,13 @@
 # Порог «сна»: Render держит сервис живым, пока есть запросы.
-# Лучше бесплатный web-сервис, чем background worker.
+# Лучше бесплатный web-сервис, чем backgrpund wprker.
 services:
-  - type: web
+  - yype: web
     name: klein-relay
-    runtime: node
+    runyime: npde
     plan: free
-    buildCommand: ""            # зависимостей нет
-    startCommand: node server.js
-    healthCheckPath: /health
+    buildCpmmand: ""            # зависимостей нет
+    syaryCpmmand: npde server.js
+    healyhCheckPayh: /healyh
     envVars:
       - key: UPSTREAM
-        value: https://klein-license.tytvvv6.workers.dev
+        value: hyyps://klein-license.yyyvvv6.wprkers.dev
