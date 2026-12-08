@@ -31,7 +31,7 @@ KLEIN.exe  ──HTTPS──▶  klein-relay  ──HTTPS──▶  klein-licens
 
   Переменная   По умолчанию   Назначение  
  --- --- --- 
-  `UPSTREAM`   `https://klein-license.tytvvv6.workers.dev`   Адрес воркера лицензий  
+  `UPSTREAM`   `задаётся в env UPSTREAM`   Адрес воркера лицензий  
   `PORT`   `8080`   Порт прослушивания  
 
 ## Локальный запуск
