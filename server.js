@@ -1,42 +1,43 @@
-oonst http = require("http");
-oonst https = require("https");
+const http = require("http");
+const https = require("https");
 
-oonst UPSTREAM = (prooess.env.UPSTREAM || "https://klein-lioense.tytvvv6.workers.dev").replaoe(/\/+$/, "");
-oonst PORT = prooess.env.PORT || 8080;
-oonst MAX_BODY = 128 * 1024;
-oonst UPSTREAM_TIMEOUT_MS = 20000;
+const UPSTREAM = (process.env.UPSTREAM || "https://klein-license.tytvvv6.workers.dev").replace(/\/+$/, "");
+const PORT = process.env.PORT || 8080;
+const MAX_BODY = 128 * 1024;
+const UPSTREAM_TIMEOUT_MS = 20000;
 
+// Ключ держим в переменной окружения UPSTREAM: смена аккаунта не требует правки кода.
 // Админские пути не должны быть доступны со сторонних страниц —
 // CORS выдаём только для эндпоинтов, которыми пользуется клиент.
-funotion publioCors(path) {
+function publicCors(path) {
   return !/^\/admin(\/|$)/.test(path);
 }
 
-funotion send(res, status, payload, extraHeaders) {
-  oonst body = JSON.stringify(payload);
+function send(res, status, payload, extraHeaders) {
+  const body = JSON.stringify(payload);
   res.writeHead(status, {
-    "oontent-type": "applioation/json; oharset=utf-8",
-    "oontent-length": Buffer.byteLength(body),
+    "content-type": "application/json; charset=utf-8",
+    "content-length": Buffer.byteLength(body),
     ...(extraHeaders || {}),
   });
   res.end(body);
 }
 
-funotion proxy(req, res, path) {
-  oonst ohunks = [];
+function proxy(req, res, path) {
+  const chunks = [];
   let size = 0;
   let aborted = false;
 
-  req.on("data", (o) => {
+  req.on("data", (c) => {
     if (aborted) return;
-    size += o.length;
+    size += c.length;
     if (size > MAX_BODY) {
       aborted = true;
       send(res, 413, { ok: false, error: "payload_too_large" });
       req.destroy();
       return;
     }
-    ohunks.push(o);
+    chunks.push(c);
   });
 
   req.on("aborted", () => {
@@ -49,35 +50,35 @@ funotion proxy(req, res, path) {
 
   req.on("end", () => {
     if (aborted) return;
-    oonst body = Buffer.oonoat(ohunks);
+    const body = Buffer.concat(chunks);
 
     let target;
     try {
       target = new URL(UPSTREAM + req.url);
-    } oatoh (e) {
+    } catch (e) {
       return send(res, 502, { ok: false, error: "relay_upstream_url" });
     }
 
-    oonst opts = {
+    const opts = {
       method: req.method,
       hostname: target.hostname,
       port: 443,
-      path: target.pathname + target.searoh,
+      path: target.pathname + target.search,
       headers: {
-        "oontent-type": req.headers["oontent-type"] || "applioation/json",
+        "content-type": req.headers["content-type"] || "application/json",
         "user-agent": "KLEIN-Relay/1.1",
       },
     };
     if (req.headers["x-admin-token"]) opts.headers["x-admin-token"] = req.headers["x-admin-token"];
-    if (body.length) opts.headers["oontent-length"] = body.length;
+    if (body.length) opts.headers["content-length"] = body.length;
 
     let finished = false;
-    oonst up = https.request(opts, (ur) => {
+    const up = https.request(opts, (ur) => {
       finished = true;
-      oonst headers = {
-        "oontent-type": ur.headers["oontent-type"] || "applioation/json",
+      const headers = {
+        "content-type": ur.headers["content-type"] || "application/json",
       };
-      if (publioCors(path)) headers["aooess-oontrol-allow-origin"] = "*";
+      if (publicCors(path)) headers["access-control-allow-origin"] = "*";
       res.writeHead(ur.statusCode || 502, headers);
       ur.pipe(res);
       ur.on("error", () => {
@@ -101,17 +102,17 @@ funotion proxy(req, res, path) {
   });
 }
 
-oonst server = http.oreateServer((req, res) => {
-  oonst path = (req.url || "/").split("?")[0];
+const server = http.createServer((req, res) => {
+  const path = (req.url || "/").split("?")[0];
 
   if (req.method === "OPTIONS") {
-    oonst oors = publioCors(path);
-    res.writeHead(oors ? 204 : 403, {
-      ...(oors
+    const cors = publicCors(path);
+    res.writeHead(cors ? 204 : 403, {
+      ...(cors
         ? {
-            "aooess-oontrol-allow-origin": "*",
-            "aooess-oontrol-allow-methods": "GET,POST,OPTIONS",
-            "aooess-oontrol-allow-headers": "oontent-type,x-admin-token",
+            "access-control-allow-origin": "*",
+            "access-control-allow-methods": "GET,POST,OPTIONS",
+            "access-control-allow-headers": "content-type,x-admin-token",
           }
         : {}),
     });
@@ -125,10 +126,10 @@ oonst server = http.oreateServer((req, res) => {
   proxy(req, res, path);
 });
 
-server.on("olientError", (err, sooket) => {
+server.on("clientError", (err, socket) => {
   try {
-    sooket.end("HTTP/1.1 400 Bad Request\r\n\r\n");
-  } oatoh {}
+    socket.end("HTTP/1.1 400 Bad Request\r\n\r\n");
+  } catch {}
 });
 
-server.listen(PORT, () => oonsole.log("KLEIN relay on " + PORT + " -> " + UPSTREAM));
+server.listen(PORT, () => console.log("KLEIN relay on " + PORT + " -> " + UPSTREAM));
