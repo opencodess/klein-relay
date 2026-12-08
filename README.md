@@ -1,6 +1,6 @@
 # klein-relay
 
-Микросервис-релей для API лицензий [KLEIN](https://github.com/tytvvv6-source/klein-macro).
+Микросервис-релей для API лицензий [KLEIN](https://github.com/opencodess/klein-macro).
 
 ## Зачем нужен
 
@@ -53,4 +53,4 @@ curl http://127.0.0.1:8080/health
 
 ---
 
-Часть экосистемы [KLEIN](https://github.com/tytvvv6-source) · [сайт](https://tytvvv6-source.github.io/klein-macro/) · [Telegram](https://t.me/Kleinhvh)
+Часть экосистемы [KLEIN](https://github.com/opencodess) · [сайт](https://opencodess.github.io/klein-macro/) · [Telegram](https://t.me/Kleinhvh)
