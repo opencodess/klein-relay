@@ -22,17 +22,17 @@ KLEIN.exe  ──HTTPS──▶  klein-relay  ──HTTPS──▶  klein-licens
 
 ## Эндпоинты
 
-| Метод | Путь | Описание |
-|---|---|---|
-| `GET` | `/health` | Проверка релея: `{"ok":true,"relay":true,"upstream":"..."}` |
-| любые | `/*` | Проксирование в воркер (`/activate`, `/verify`, `/profile`, `/admin/*` …) |
+  Метод   Путь   Описание  
+ --- --- --- 
+  `GET`   `/health`   Проверка релея: `{"ok":true,"relay":true,"upstream":"..."}`  
+  любые   `/*`   Проксирование в воркер (`/activate`, `/verify`, `/profile`, `/admin/*` …)  
 
 ## Переменные окружения
 
-| Переменная | По умолчанию | Назначение |
-|---|---|---|
-| `UPSTREAM` | `https://klein-license.tytvvv6.workers.dev` | Адрес воркера лицензий |
-| `PORT` | `8080` | Порт прослушивания |
+  Переменная   По умолчанию   Назначение  
+ --- --- --- 
+  `UPSTREAM`   `https://klein-license.tytvvv6.workers.dev`   Адрес воркера лицензий  
+  `PORT`   `8080`   Порт прослушивания  
 
 ## Локальный запуск
 
