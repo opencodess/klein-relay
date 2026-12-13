@@ -1,7 +1,7 @@
-const http = require("http");
+﻿const http = require("http");
 const https = require("https");
 
-const UPSTREAM = String(process.env.UPSTREAM || "https://klein-license.tytvvv6.workers.dev").trim().replace(/\/+$/, "");
+const UPSTREAM = String(process.env.UPSTREAM || "").trim().replace(/\/+$/, "");
 const PORT = process.env.PORT || 8080;
 const MAX_BODY = 128 * 1024;
 const UPSTREAM_TIMEOUT_MS = 20000;
@@ -70,6 +70,8 @@ function proxy(req, res, path) {
       },
     };
     if (req.headers["x-admin-token"]) opts.headers["x-admin-token"] = req.headers["x-admin-token"];
+    if (req.headers["x-forwarded-for"]) opts.headers["x-forwarded-for"] = req.headers["x-forwarded-for"];
+    if (req.socket && req.socket.remoteAddress) opts.headers["x-real-ip"] = req.socket.remoteAddress;
     if (body.length) opts.headers["content-length"] = body.length;
 
     let finished = false;
