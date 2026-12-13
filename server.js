@@ -23,7 +23,24 @@ function send(res, status, payload, extraHeaders) {
   res.end(body);
 }
 
-function proxy(req, res, path) {
+async function geoHeaders(ip) {
+  if (!ip || !/^[0-9a-fA-F:.]{3,45}$/.test(ip)) return null;
+  try {
+    const r = await fetch("https://freeipapi.com/api/json/" + encodeURIComponent(ip), { signal: AbortSignal.timeout(2000) });
+    const j = await r.json();
+    if (j && j.countryName) {
+      return {
+        "x-geo-country": encodeURIComponent(String(j.countryName || "")),
+        "x-geo-city": encodeURIComponent(String(j.cityName || "")),
+        "x-geo-region": encodeURIComponent(String(j.regionName || "")),
+        "x-geo-tz": encodeURIComponent(String(j.timeZone || "")),
+      };
+    }
+  } catch {}
+  return null;
+}
+
+async function proxy(req, res, path) {
   const chunks = [];
   let size = 0;
   let aborted = false;
@@ -48,7 +65,7 @@ function proxy(req, res, path) {
     if (!res.headersSent) send(res, 400, { ok: false, error: "bad_request" });
   });
 
-  req.on("end", () => {
+  req.on("end", async () => {
     if (aborted) return;
     const body = Buffer.concat(chunks);
 
@@ -71,6 +88,9 @@ function proxy(req, res, path) {
     };
     if (req.headers["x-admin-token"]) opts.headers["x-admin-token"] = req.headers["x-admin-token"];
     if (req.headers["x-forwarded-for"]) opts.headers["x-forwarded-for"] = req.headers["x-forwarded-for"];
+    const clientIp = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || (req.socket && req.socket.remoteAddress) || "";
+    const geo = await geoHeaders(clientIp);
+    if (geo) Object.assign(opts.headers, geo);
     if (req.socket && req.socket.remoteAddress) opts.headers["x-real-ip"] = req.socket.remoteAddress;
     if (body.length) opts.headers["content-length"] = body.length;
 
