@@ -142,7 +142,7 @@ const server = http.createServer((req, res) => {
   }
 
   if (path === "/" || path === "/health") {
-    return send(res, 200, { ok: true, relay: true });
+    return send(res, 200, { ok: true, relay: true, geo: 1 });
   }
 
   proxy(req, res, path);
